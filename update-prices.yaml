@@ -1,0 +1,74 @@
+name: Update Fuel Prices (every 2h)
+
+on:
+  schedule:
+    - cron: '0 */2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch fuel prices from index.minfin.com.ua
+        run: |
+          node -e '
+            (async () => {
+              const res = await fetch("https://index.minfin.com.ua/markets/fuel/tm/", {
+                headers: {
+                  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                  "Accept": "text/html",
+                  "Accept-Language": "uk-UA,uk;q=0.9,en;q=0.8"
+                }
+              });
+              if (!res.ok) throw new Error("HTTP " + res.status);
+              const html = await res.text();
+              const rows = html.match(/<tr[\s\S]*?<\/tr>/gi) || [];
+              const map = {
+                "ОККО": "OKKO", "OKKO": "OKKO", "WOG": "WOG", "UPG": "UPG",
+                "KLO": "KLO", "SOCAR": "SOCAR", "UKRNAFTA": "UKRNAFTA",
+                "Укрнафта": "UKRNAFTA", "БРСМ-Нафта": "БРСМ-Нафта",
+                "AMIC": "AMIC Energy", "Авантаж 7": "Авантаж 7", "Marshal": "Marshal"
+              };
+              const parseNum = (s) => {
+                if (!s) return null;
+                const clean = s.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, "").trim().replace(",", ".");
+                const v = parseFloat(clean);
+                return !isNaN(v) && v > 10 && v < 200 ? v : null;
+              };
+              const prices = {};
+              for (const row of rows) {
+                const cells = row.match(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi);
+                if (!cells || cells.length < 6) continue;
+                const name = cells[0].replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").trim();
+                const id = map[name];
+                if (!id) continue;
+                prices[id] = {
+                  a95p: parseNum(cells[1]),
+                  a95:  parseNum(cells[2]),
+                  a92:  parseNum(cells[3]),
+                  dp:   parseNum(cells[4]),
+                  gas:  parseNum(cells[5]),
+                };
+              }
+              if (Object.keys(prices).length === 0) throw new Error("No prices parsed");
+              const fs = require("fs");
+              fs.writeFileSync("fuel-prices.json", JSON.stringify({
+                updatedAt: new Date().toISOString(),
+                source: "index.minfin.com.ua",
+                prices
+              }, null, 2));
+            })();
+          '
+
+      - name: Commit fuel-prices.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add fuel-prices.json
+          git diff --staged --quiet || git commit -m "chore: update fuel prices"
+          git push
