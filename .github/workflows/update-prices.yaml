@@ -43,16 +43,19 @@ jobs:
               const prices = {};
               for (const row of rows) {
                 const cells = row.match(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi);
-                if (!cells || cells.length < 7) continue;
+                if (!cells || cells.length < 6) continue;
                 const name = cells[0].replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").trim();
                 const id = map[name];
                 if (!id) continue;
+
+                // Если в таблице 7 колонок (есть пустая/служебная ячейка) — смещаем на 1
+                const offset = cells.length >= 7 ? 2 : 1;
                 prices[id] = {
-                  a95p: parseNum(cells[2]),
-                  a95:  parseNum(cells[3]),
-                  a92:  parseNum(cells[4]),
-                  dp:   parseNum(cells[5]),
-                  gas:  parseNum(cells[6]),
+                  a95p: parseNum(cells[offset]),
+                  a95:  parseNum(cells[offset + 1]),
+                  a92:  parseNum(cells[offset + 2]),
+                  dp:   parseNum(cells[offset + 3]),
+                  gas:  parseNum(cells[offset + 4]),
                 };
               }
               if (Object.keys(prices).length === 0) throw new Error("No prices parsed");
