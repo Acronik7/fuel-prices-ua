@@ -43,16 +43,16 @@ jobs:
               const prices = {};
               for (const row of rows) {
                 const cells = row.match(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi);
-                if (!cells || cells.length < 6) continue;
+                if (!cells || cells.length < 7) continue;
                 const name = cells[0].replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").trim();
                 const id = map[name];
                 if (!id) continue;
                 prices[id] = {
-                  a95p: parseNum(cells[1]),
-                  a95:  parseNum(cells[2]),
-                  a92:  parseNum(cells[3]),
-                  dp:   parseNum(cells[4]),
-                  gas:  parseNum(cells[5]),
+                  a95p: parseNum(cells[2]),
+                  a95:  parseNum(cells[3]),
+                  a92:  parseNum(cells[4]),
+                  dp:   parseNum(cells[5]),
+                  gas:  parseNum(cells[6]),
                 };
               }
               if (Object.keys(prices).length === 0) throw new Error("No prices parsed");
